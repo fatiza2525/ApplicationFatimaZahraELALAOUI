@@ -29,6 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.applicationfatimazahraelalaoui.ui.theme.ApplicationFatimaZahraELALAOUITheme
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.clickable
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 
 class MainActivity : ComponentActivity() {
 
@@ -40,7 +45,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ApplicationFatimaZahraELALAOUITheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    ProductScreen(modifier = Modifier.padding(innerPadding))
+                    AppNavigation(modifier = Modifier.padding(innerPadding))
                 }
             }
         }
@@ -68,20 +73,15 @@ fun updatePrice(
 
 // ---------- 7.2.3 : liste réactive, recherche, modification ----------
 @Composable
-fun ProductScreen(modifier: Modifier = Modifier) {
+fun ProductScreen(
+    modifier: Modifier = Modifier,
+    viewModel: ProductViewModel = viewModel(),
+    onProductClick: (Product) -> Unit = {}
+) {
+    // États purement visuels : ils restent dans le composable
     var name by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
-    var search by remember { mutableStateOf("") }
     var editing by remember { mutableStateOf<Product?>(null) }
-    val products = remember {
-        mutableStateListOf<Product>().apply {
-            repeat(40) { add(Product("Produit $it", 10.0 + it)) }
-        }
-    }
-
-    val filteredProducts = products.filter {
-        it.name.contains(search.trim(), ignoreCase = true)
-    }
 
     Column(modifier = modifier.padding(16.dp)) {
         TextField(
@@ -97,7 +97,7 @@ fun ProductScreen(modifier: Modifier = Modifier) {
         Button(onClick = {
             val p = price.toDoubleOrNull()
             if (name.isNotBlank() && p != null) {
-                products.add(Product(name.trim(), p))
+                viewModel.addProduct(name, p)
                 name = ""
                 price = ""
             }
@@ -106,18 +106,19 @@ fun ProductScreen(modifier: Modifier = Modifier) {
         }
 
         TextField(
-            value = search,
-            onValueChange = { search = it },
+            value = viewModel.search,
+            onValueChange = viewModel::onSearchChange,
             label = { Text("Rechercher") }
         )
 
-        Text("Nombre de produits : ${products.size}")
+        Text("Nombre de produits : ${viewModel.productCount}")
 
-        if (filteredProducts.isEmpty()) {
+        val list = viewModel.filteredProducts
+        if (list.isEmpty()) {
             Text("Aucun produit trouvé")
         } else {
             LazyColumn {
-                items(filteredProducts) { product ->
+                items(list) { product ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -125,22 +126,19 @@ fun ProductScreen(modifier: Modifier = Modifier) {
                     ) {
                         Text(
                             text = "${product.name} : ${product.price} DH",
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { onProductClick(product) }
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Button(onClick = { editing = product }) {
-                                Text("Modifier")
-                            }
-                            Button(onClick = { products.remove(product) }) {
-                                Text("Supprimer")
-                            }
+                            Button(onClick = { editing = product }) { Text("Modifier") }
+                            Button(onClick = { viewModel.removeProduct(product) }) { Text("Supprimer") }
                         }
                     }
                 }
             }
         }
 
-        // Dialogue de modification : affiché seulement si un produit est en cours d'édition
         editing?.let { product ->
             var newPrice by remember(product) { mutableStateOf(product.price.toString()) }
             val parsed = newPrice.toDoubleOrNull()
@@ -163,9 +161,7 @@ fun ProductScreen(modifier: Modifier = Modifier) {
                             label = { Text("Prix (DH)") },
                             isError = !isValid
                         )
-                        if (!isValid) {
-                            Text("Prix invalide : il doit être supérieur à 0")
-                        }
+                        if (!isValid) Text("Prix invalide : il doit être supérieur à 0")
                     }
                 },
                 confirmButton = {
@@ -173,7 +169,7 @@ fun ProductScreen(modifier: Modifier = Modifier) {
                         enabled = isValid,
                         onClick = {
                             if (parsed != null && parsed > 0) {
-                                updatePrice(products, product.name, parsed)
+                                viewModel.updatePrice(product.name, parsed)
                             }
                             editing = null
                         }
@@ -185,6 +181,7 @@ fun ProductScreen(modifier: Modifier = Modifier) {
             )
         }
     }
+
 }
 
 // ---------- 7.2.1 : compteur ----------
@@ -239,5 +236,62 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 fun GreetingPreview() {
     ApplicationFatimaZahraELALAOUITheme {
         Greeting("Android")
+    }
+}
+@Composable
+fun CounterScreen(
+    modifier: Modifier = Modifier,
+    viewModel: CounterViewModel = viewModel()
+) {
+    Column(modifier = modifier) {
+        Text("Compteur : ${viewModel.count}")
+        Button(onClick = { viewModel.increment() }) { Text("Incrémenter") }
+        Button(onClick = { viewModel.decrement() }) { Text("Décrémenter") }
+        Button(onClick = { viewModel.reset() }) { Text("Réinitialiser") }
+    }
+}
+@Composable
+fun ProductDetail(
+    product: Product,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.padding(16.dp)) {
+        Text("Détail du produit")
+        Text("Nom : ${product.name}")
+        Text("Prix : ${product.price} DH")
+        Button(onClick = onBack) { Text("Retour") }
+    }
+}
+@Composable
+fun AppNavigation(
+    modifier: Modifier = Modifier,
+    viewModel: ProductViewModel = viewModel()
+) {
+    val navController = rememberNavController()
+
+    NavHost(
+        navController = navController,
+        startDestination = "products",
+        modifier = modifier
+    ) {
+        composable("products") {
+            ProductScreen(
+                viewModel = viewModel,
+                onProductClick = { product ->
+                    navController.navigate("product/${product.name}")
+                }
+            )
+        }
+        composable("product/{name}") { backStackEntry ->
+            val name = backStackEntry.arguments?.getString("name")
+            val product = viewModel.filteredProducts.find { it.name == name }
+            if (product != null) {
+                ProductDetail(
+                    product = product,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+        }
     }
 }
