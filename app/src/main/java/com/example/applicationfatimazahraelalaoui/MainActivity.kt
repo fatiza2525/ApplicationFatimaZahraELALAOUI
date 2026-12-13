@@ -175,3 +175,13 @@ fun GreetingPreview() {
         Greeting("Android")
     }
 }
+fun updatePrice(
+    products: MutableList<Product>,
+    name: String,
+    newPrice: Double
+): Boolean {
+    val index = products.indexOfFirst { it.name == name }
+    if (index == -1) return false          // produit inexistant
+    products[index] = products[index].copy(price = newPrice)
+    return true
+}
