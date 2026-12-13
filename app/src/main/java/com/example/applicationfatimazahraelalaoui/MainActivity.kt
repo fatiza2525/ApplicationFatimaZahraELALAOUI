@@ -1,0 +1,177 @@
+package com.example.applicationfatimazahraelalaoui
+
+import android.os.Bundle
+import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.applicationfatimazahraelalaoui.ui.theme.ApplicationFatimaZahraELALAOUITheme
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Log.d("LIFECYCLE", "onCreate")
+        enableEdgeToEdge()
+
+        setContent {
+            ApplicationFatimaZahraELALAOUITheme {
+                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    ProductScreen(modifier = Modifier.padding(innerPadding))
+                }
+            }
+        }
+    }
+
+    override fun onStart() { super.onStart(); Log.d("LIFECYCLE", "onStart") }
+    override fun onResume() { super.onResume(); Log.d("LIFECYCLE", "onResume") }
+    override fun onPause() { super.onPause(); Log.d("LIFECYCLE", "onPause") }
+    override fun onStop() { super.onStop(); Log.d("LIFECYCLE", "onStop") }
+    override fun onRestart() { super.onRestart(); Log.d("LIFECYCLE", "onRestart") }
+    override fun onDestroy() { super.onDestroy(); Log.d("LIFECYCLE", "onDestroy") }
+}
+
+// ---------- 7.2.3 : liste réactive avec recherche ----------
+@Composable
+fun ProductScreen(modifier: Modifier = Modifier) {
+    var name by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var search by remember { mutableStateOf("") }
+    val products = remember {
+        mutableStateListOf<Product>().apply {
+            repeat(40) { add(Product("Produit $it", 10.0 + it)) }
+        }
+    }
+
+    // Liste filtrée : recalculée à chaque recomposition provoquée par un changement de search ou de products
+    val filteredProducts = products.filter {
+        it.name.contains(search.trim(), ignoreCase = true)
+    }
+
+    Column(modifier = modifier.padding(16.dp)) {
+        TextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Nom du produit") }
+        )
+        TextField(
+            value = price,
+            onValueChange = { price = it },
+            label = { Text("Prix (DH)") }
+        )
+        Button(onClick = {
+            val p = price.toDoubleOrNull()
+            if (name.isNotBlank() && p != null) {
+                products.add(Product(name.trim(), p))
+                name = ""
+                price = ""
+            }
+        }) {
+            Text("Ajouter")
+        }
+
+        TextField(
+            value = search,
+            onValueChange = { search = it },
+            label = { Text("Rechercher") }
+        )
+
+        Text("Nombre de produits : ${products.size}")
+
+        if (filteredProducts.isEmpty()) {
+            Text("Aucun produit trouvé")
+        } else {
+            LazyColumn {
+                items(filteredProducts) { product ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("${product.name} : ${product.price} DH")
+                        Button(onClick = { products.remove(product) }) {
+                            Text("Supprimer")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------- 7.2.1 : compteur ----------
+@Composable
+fun Counter(modifier: Modifier = Modifier) {
+    var count by remember { mutableStateOf(0) }
+
+    Column(modifier = modifier) {
+        Text("Compteur : $count")
+        Button(onClick = { count++ }) { Text("Incrémenter") }
+        Button(onClick = { if (count > 0) count-- }) { Text("Décrémenter") }
+        Button(onClick = { count = 0 }) { Text("Réinitialiser") }
+    }
+}
+
+// ---------- 7.1.1 : ProductItem ----------
+data class Product(val name: String, val price: Double)
+
+@Composable
+fun ProductItem(product: Product, onButtonClick: () -> Unit) {
+    Column {
+        Text(text = product.name)
+        Text(text = "${product.price} DH")
+        Button(onClick = onButtonClick) {
+            Text("Acheter")
+        }
+    }
+}
+
+@Composable
+fun ProductsDemo(modifier: Modifier = Modifier) {
+    val products = listOf(
+        Product("Pomme", 12.0),
+        Product("Poire", 15.0),
+        Product("Banane", 9.5)
+    )
+    Column(modifier = modifier) {
+        products.forEach { p ->
+            ProductItem(p) { Log.d("PRODUCT", "Clic sur ${p.name}") }
+        }
+    }
+}
+
+// ---------- Code d'origine ----------
+@Composable
+fun Greeting(name: String, modifier: Modifier = Modifier) {
+    Text(text = "Hello $name!", modifier = modifier)
+}
+
+@Preview(showBackground = true)
+@Composable
+fun GreetingPreview() {
+    ApplicationFatimaZahraELALAOUITheme {
+        Greeting("Android")
+    }
+}
