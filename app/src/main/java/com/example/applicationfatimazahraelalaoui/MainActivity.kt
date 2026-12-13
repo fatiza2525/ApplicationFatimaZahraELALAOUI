@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -53,19 +54,31 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { super.onDestroy(); Log.d("LIFECYCLE", "onDestroy") }
 }
 
-// ---------- 7.2.3 : liste réactive avec recherche ----------
+// ---------- Modification du prix (logique) ----------
+fun updatePrice(
+    products: MutableList<Product>,
+    name: String,
+    newPrice: Double
+): Boolean {
+    val index = products.indexOfFirst { it.name == name }
+    if (index == -1) return false          // produit inexistant
+    products[index] = products[index].copy(price = newPrice)
+    return true
+}
+
+// ---------- 7.2.3 : liste réactive, recherche, modification ----------
 @Composable
 fun ProductScreen(modifier: Modifier = Modifier) {
     var name by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf<Product?>(null) }
     val products = remember {
         mutableStateListOf<Product>().apply {
             repeat(40) { add(Product("Produit $it", 10.0 + it)) }
         }
     }
 
-    // Liste filtrée : recalculée à chaque recomposition provoquée par un changement de search ou de products
     val filteredProducts = products.filter {
         it.name.contains(search.trim(), ignoreCase = true)
     }
@@ -110,13 +123,66 @@ fun ProductScreen(modifier: Modifier = Modifier) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${product.name} : ${product.price} DH")
-                        Button(onClick = { products.remove(product) }) {
-                            Text("Supprimer")
+                        Text(
+                            text = "${product.name} : ${product.price} DH",
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Button(onClick = { editing = product }) {
+                                Text("Modifier")
+                            }
+                            Button(onClick = { products.remove(product) }) {
+                                Text("Supprimer")
+                            }
                         }
                     }
                 }
             }
+        }
+
+        // Dialogue de modification : affiché seulement si un produit est en cours d'édition
+        editing?.let { product ->
+            var newPrice by remember(product) { mutableStateOf(product.price.toString()) }
+            val parsed = newPrice.toDoubleOrNull()
+            val isValid = parsed != null && parsed > 0
+
+            AlertDialog(
+                onDismissRequest = { editing = null },
+                title = { Text("Modifier le produit") },
+                text = {
+                    Column {
+                        TextField(
+                            value = product.name,
+                            onValueChange = {},
+                            label = { Text("Nom") },
+                            enabled = false
+                        )
+                        TextField(
+                            value = newPrice,
+                            onValueChange = { newPrice = it },
+                            label = { Text("Prix (DH)") },
+                            isError = !isValid
+                        )
+                        if (!isValid) {
+                            Text("Prix invalide : il doit être supérieur à 0")
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = isValid,
+                        onClick = {
+                            if (parsed != null && parsed > 0) {
+                                updatePrice(products, product.name, parsed)
+                            }
+                            editing = null
+                        }
+                    ) { Text("Enregistrer") }
+                },
+                dismissButton = {
+                    Button(onClick = { editing = null }) { Text("Annuler") }
+                }
+            )
         }
     }
 }
@@ -174,14 +240,4 @@ fun GreetingPreview() {
     ApplicationFatimaZahraELALAOUITheme {
         Greeting("Android")
     }
-}
-fun updatePrice(
-    products: MutableList<Product>,
-    name: String,
-    newPrice: Double
-): Boolean {
-    val index = products.indexOfFirst { it.name == name }
-    if (index == -1) return false          // produit inexistant
-    products[index] = products[index].copy(price = newPrice)
-    return true
 }
